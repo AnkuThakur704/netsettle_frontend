@@ -53,7 +53,7 @@ const signup = () => {
   }
   const handlegooglelogin = async(credentialResponse)=>{
         console.log("google login called")
-        const r = await fetch(`${api}/googlelogin`,{method:"POST",
+        const r = await fetch(`${api}/auth/googlelogin`,{method:"POST",
             headers:{
                 "Content-Type":"application/json"
             },
@@ -118,6 +118,7 @@ const signup = () => {
           <input type="submit" className='w-fit h-9 bg-blue-600 hover:bg-blue-700 text-white font mt-5 p-2 rounded-sm text-sm hover:cursor-pointer' value="Create account" />
         </form>
         <GoogleLogin
+          text = "continue_with"
           onSuccess={credentialResponse => {
             handlegooglelogin(credentialResponse);
           }}

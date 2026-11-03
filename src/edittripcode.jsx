@@ -1,8 +1,9 @@
-import React from 'react'
 import { useParams } from 'react-router-dom'
-import { useContext, useState, useEffect } from "react"
-import { LoggedInctx } from "./App"
+import { useState, useEffect } from "react"
+import Explaincomponent from './explaincomponent';
+import extract from './extracttext';
 const api = import.meta.env.VITE_URL;
+
 const Edittrip = () => {
   // const {loggedIn, setloggedIn,loggeduser} = useContext(LoggedInctx)
   const [openadd, setopenadd] = useState(false)
@@ -13,10 +14,16 @@ const Edittrip = () => {
   const [adderror, setadderror] = useState(false)
   const [expenses, setexpenses] = useState({})
   const [balances, setbalances] = useState([])
-  // const [pb, setpb] = useState("")
   const [rusure, setrusure] = useState(false)
   const [stlmnt, setstlmnt] = useState([])
   const [freeze, setfreeze] = useState(false)
+  const [showAI, setShowAI] = useState(false);
+  const [explaination, setexplaination] = useState()
+  const [explainloading, setexplainloading] = useState(false)
+  const [explain, setexplain] = useState(false)
+  const [receipt, setReceipt] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState(null);
+  const [extractedtext, setextractedtext] = useState(null)
   const onreload = async () => {
     const r = await fetch(`${api}/routes/edittrip/${tripcode}`, {
       method: "POST",
@@ -117,6 +124,46 @@ const Edittrip = () => {
 
   }, [freeze])
 
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setShowAI(prev => !prev);
+    }, 3000);
+
+    return () => clearInterval(interval);
+
+  }, []);
+
+  const getexplaination = async (i) => {
+    setexplainloading(true)
+    setexplain(true)
+    const r = await fetch(`${api}/airoutes/explaination`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        tripcode: tripcode,
+        stlmntIdx: i
+      })
+    })
+    // setInterval(() => {
+    //   setexplainloading(false)
+    // }, 2000);
+    setexplainloading(false)
+    if (r.status == 200) {
+      const data = await r.json()
+      setexplaination(data.explaination)
+    }
+    else console.log("Sever side error.")
+  }
+
+  const calltextextracter=async(file)=>{
+    const text = await extract(file)
+    setextractedtext(text)
+  } 
+
   return (
     <div className='w-full lg:min-h-[85vh] h-fit text-black flex  items-center  justify-center '>
       {!openadd ? <><div className='flex flex-col items-center justify-center lg:w-full  h-full gap-10 mt-5'>
@@ -167,16 +214,16 @@ const Edittrip = () => {
               <p className='w-25 text-zinc-600 lg:text-[15px] text-[13px] font-bold'>For</p>
             </div>
             <ul>
-              {(!expenses||!expenses.transactions ||expenses.transactions.length === 0) ? <li className='text-center mt-5 lg:text-3xl font-extrabold text-gray-400'>Saving for a car?</li> 
-              : 
-              expenses.transactions.map((m, i) => {
-                return (<li key={i} className='flex lg:gap-20 gap-7 items-center justify-start p-3 border-b border-b-gray-300'>
-                  <p className='text-gray-400 lg:text-[15px] text-[13px]  w-20'>{i + 1}.</p>
-                  <p className='text-blue-500 lg:text-[15px] text-[13px] font-medium  w-45'>{m.paidby}</p>
-                  <p className=' text-blue-600 lg:text-[15px] text-[13px] font-medium  w-30 '>₹{m.amount}/-</p>
-                  <p className=' text-blue-500  lg:text-[15px] text-[13px] w-25 '>{m.paidfor}</p>
-                </li>)
-              })}
+              {(!expenses || !expenses.transactions || expenses.transactions.length === 0) ? <li className='text-center mt-5 lg:text-3xl font-extrabold text-gray-400'>Saving for a car?</li>
+                :
+                expenses.transactions.map((m, i) => {
+                  return (<li key={i} className='flex lg:gap-20 gap-7 items-center justify-start p-3 border-b border-b-gray-300'>
+                    <p className='text-gray-400 lg:text-[15px] text-[13px]  w-20'>{i + 1}.</p>
+                    <p className='text-blue-500 lg:text-[15px] text-[13px] font-medium  w-45'>{m.paidby}</p>
+                    <p className=' text-blue-600 lg:text-[15px] text-[13px] font-medium  w-30 '>₹{m.amount}/-</p>
+                    <p className=' text-blue-500  lg:text-[15px] text-[13px] w-25 '>{m.paidfor}</p>
+                  </li>)
+                })}
 
             </ul>
           </div>
@@ -201,115 +248,256 @@ const Edittrip = () => {
 
                   <span className="font-bold text-indigo-600 text-nowrap">{item.r}</span>
                 </p>
+                {/*explain button */}
+                <button onClick={() => getexplaination(i)}
+                  className={`
+    ml-3 shrink-0 relative overflow-hidden
+    min-w-[110px] h-10 px-4 rounded-xl
+    font-semibold text-sm
+    border
+    transition-all duration-700 ease-in-out hover:cursor-pointer
+    ${showAI
+                      ? "bg-white text-purple-900 border-gray-200 shadow-sm"
+                      : "bg-white text-blue-600 border-gray-200 shadow-sm"
+                    }
+  `}
+                >
+                  <span
+                    className={`
+      absolute inset-0 flex items-center justify-center gap-1.5
+      transition-all duration-700 ease-in-out
+      ${showAI
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 -translate-y-5"
+                      }
+    `}
+                  >
+                    Let AI explain
+                  </span>
+
+                  <span
+                    className={`
+      flex items-center justify-center
+      transition-all duration-700 ease-in-out
+      ${showAI
+                        ? "opacity-0 translate-y-5"
+                        : "opacity-100 translate-y-0"
+                      }
+    `}
+                  >
+                    Why?
+                  </span>
+                </button>
+                {/* explain button*/}
               </div>)
             })}
           </div>}
         </div>
-      </div></> : <><div className="relative w-full max-w-md bg-white shadow-2xl border border-gray-200 rounded-3xl p-8 flex flex-col gap-7">
+      </div></> :
+        <>
+          <div className="relative w-full max-w-md bg-white shadow-2xl border border-gray-200 rounded-3xl p-8 flex flex-col gap-7">
 
-        {/* Close Button */}
-        <button onClick={() => setopenadd(false)}>
-          <img
-            src="/closeicon.png"
-            alt=""
-            className="absolute top-6 right-6 w-5 opacity-70 hover:opacity-100 hover:scale-110 transition"
-          />
-        </button>
-
-        {/* Header */}
-        <div className="text-center">
-          <h2 className="text-3xl font-bold text-gray-900 tracking-tight">
-            Add New Expense
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">
-            Enter the details of this payment to keep the trip balanced.
-          </p>
-        </div>
-
-        {/* Form */}
-        <form className="flex flex-col gap-5">
-
-          {/* Amount */}
-          <input
-            type="number"
-            name="amount"
-            placeholder="Amount (₹)"
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm
-                 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) =>
-              setformdata({ ...formdata, amount: e.target.value })
-            }
-          />
-
-          {/* Paid For */}
-          <input
-            type="text"
-            name="paidfor"
-            placeholder="Paid for (e.g. Food, Hotel, Travel)"
-            className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm
-                 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) =>
-              setformdata({ ...formdata, paidfor: e.target.value })
-            }
-          />
-
-          {/* Paid By */}
-          <div className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-gray-200 text-sm">
-            <label htmlFor="paidby" className="text-gray-500 font-medium">
-              Paid By
-            </label>
-
-            <select
-              id="paidby"
-              name="paidby"
-              className="outline-none text-gray-700 font-medium bg-transparent"
-              onChange={(e) =>
-                setformdata({
-                  ...formdata,
-                  paidby: JSON.parse(e.target.value).mname,
-                  paidbyuid: JSON.parse(e.target.value).muid,
-                })
-              }
+            {/* Close Button */}
+            <button
+              type="button"
+              onClick={() => setopenadd(false)}
             >
-              <option value="" disabled selected>
-                Select Member
-              </option>
+              <img
+                src="/closeicon.png"
+                alt="Close"
+                className="absolute top-6 right-6 w-5 opacity-70 hover:opacity-100 hover:scale-110 transition"
+              />
+            </button>
 
-              {members.map((m, i) => {
-                return (
-                  <option
-                    key={i}
-                    value={JSON.stringify({ mname: m.name, muid: m.uid })}
-                  >
-                    {m.name}
+            {/* Header */}
+            <div className="text-center">
+              <h2 className="text-3xl font-bold text-gray-900 tracking-tight">
+                Add New Expense
+              </h2>
+              <p className="mt-2 text-sm text-gray-500">
+                Enter the details of this payment to keep the trip balanced.
+              </p>
+            </div>
+
+            {/* Form */}
+            <form className="flex flex-col gap-5">
+
+              {/* Amount */}
+              <input
+                type="number"
+                name="amount"
+                placeholder="Amount (₹)"
+                required
+                min="0.01"
+                step="0.01"
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm
+          focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                autoComplete="off"
+                onChange={(e) =>
+                  setformdata({ ...formdata, amount: e.target.value })
+                }
+              />
+
+              {/* Paid For */}
+              <input
+                type="text"
+                name="paidfor"
+                placeholder="Paid for (e.g. Food, Hotel, Travel)"
+                required
+                className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm
+          focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) =>
+                  setformdata({ ...formdata, paidfor: e.target.value })
+                }
+              />
+
+              {/* Upload Receipt */}
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-semibold text-gray-700">
+                  Receipt Image
+                  <span className="ml-2 text-xs font-normal text-gray-400">
+                    (Optional)
+                  </span>
+                </label>
+
+                <label
+                  htmlFor="receipt"
+                  className="group flex flex-col items-center justify-center w-full
+            min-h-32 px-4 py-5 rounded-xl border-2 border-dashed
+            border-gray-200 bg-gray-50 cursor-pointer
+            hover:border-blue-400 hover:bg-blue-50/50 transition"
+                >
+                  <span className="text-sm font-medium text-gray-700">
+                    Auto detect from receipt
+                  </span>
+
+                  <span className="mt-1 text-xs text-gray-400 text-center">
+                    Take a photo or choose an image from your device
+                  </span>
+
+                  <input
+                    type="file"
+                    id="receipt"
+                    name="receipt"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        console.log("Selected receipt:", file);
+                        setReceipt(file)
+                        setReceiptPreview(URL.createObjectURL(file))
+                        calltextextracter(file);
+                      }
+                    }}
+                  />
+                </label>
+
+{receipt && (
+  <div className="mt-2 flex items-center gap-3 p-3 rounded-xl border border-gray-200 bg-white">
+    <img
+      src={receiptPreview}
+      alt="Receipt preview"
+      className="w-16 h-16 object-cover rounded-lg border border-gray-200"
+    />
+
+    <div className="flex-1 min-w-0">
+      <p className="text-sm font-medium text-gray-800 truncate">
+        {receipt.name}
+      </p>
+      <p className="text-xs text-gray-500">
+        Receipt selected successfully
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={() => {
+        setReceipt(null);
+        setReceiptPreview(null);
+      }}
+      className="text-sm text-red-500 hover:text-red-700"
+    >
+      Remove
+    </button>
+  </div>
+)}
+
+              </div>
+
+              {/* Paid By */}
+              <div className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-gray-200 text-sm focus-within:ring-2 focus-within:ring-blue-500">
+                <label htmlFor="paidby" className="text-gray-500 font-medium">
+                  Paid By <span className="text-red-500">*</span>
+                </label>
+
+                <select
+                  id="paidby"
+                  name="paidby"
+                  required
+                  defaultValue=""
+                  className="outline-none text-gray-700 font-medium bg-transparent max-w-[60%]"
+                  onChange={(e) => {
+                    if (!e.target.value) {
+                      setformdata({
+                        ...formdata,
+                        paidby: "",
+                        paidbyuid: "",
+                      });
+                      return;
+                    }
+
+                    const member = JSON.parse(e.target.value);
+
+                    setformdata({
+                      ...formdata,
+                      paidby: member.mname,
+                      paidbyuid: member.muid,
+                    });
+                  }}
+                >
+                  <option value="" disabled>
+                    Select Member
                   </option>
-                );
-              })}
-            </select>
+
+                  {members.map((m) => (
+                    <option
+                      key={m.uid}
+                      value={JSON.stringify({
+                        mname: m.name,
+                        muid: m.uid,
+                      })}
+                    >
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Submit */}
+              <button
+                type="button"
+                className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold
+          hover:bg-blue-700 transition shadow-md"
+                onClick={handleclick}
+              >
+                Save Expense
+              </button>
+            </form>
+
+            {/* Error */}
+            {adderror && (
+              <p className="text-sm text-red-500 font-medium text-center">
+                Please fill valid details before continuing.
+              </p>
+            )}
           </div>
+        </>
 
-          {/* Submit */}
-          <button
-            className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold
-                 hover:bg-blue-700 transition shadow-md"
-            onClick={handleclick}
-          >
-            Save Expense
-          </button>
-        </form>
-
-        {/* Error */}
-        {adderror && (
-          <p className="text-sm text-red-500 font-medium text-center">
-            Please fill valid details before continuing.
-          </p>
-        )}
-      </div>
-      </>}
+      }
       {rusure && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
 
@@ -352,8 +540,9 @@ const Edittrip = () => {
 
         </div>
       )}
-
+      {explain && <Explaincomponent onClose={() => setexplain(false)} explanation={explaination} explainloading={explainloading} />}
     </div>
+
   )
 
 }
