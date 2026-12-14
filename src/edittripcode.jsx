@@ -112,7 +112,7 @@ const Edittrip = () => {
 
   useEffect(() => {
     if (stlmnt.length != 0) console.log("s.p: ", stlmnt[0].p)
-    console.log("expenses: ", expenses.transactions)
+    // console.log("expenses: ", expenses.transactions)
   }, [members, expenses, balances, stlmnt])
 
   useEffect(() => {
